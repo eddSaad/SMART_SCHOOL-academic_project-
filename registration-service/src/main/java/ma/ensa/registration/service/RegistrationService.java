@@ -1,18 +1,26 @@
 package ma.ensa.registration.service;
 import ma.ensa.registration.dto.*;
 import ma.ensa.registration.entity.Registration;
+import ma.ensa.registration.eureka.AcademicClient;
 import ma.ensa.registration.repository.RegistrationRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 @Service
+@Slf4j
 public class RegistrationService {
  private final RegistrationRepository repo;
- private final RestClient academic;
- public RegistrationService(RegistrationRepository r,RestClient a)
- {repo=r;academic=a;}
+ // private final RestClient academic;
+ //private final RestTemplate academic;
+ private final AcademicClient academicClient;
+ private static final Logger logger =
+         LoggerFactory.getLogger(RegistrationService.class);
+ public RegistrationService(RegistrationRepository r,AcademicClient academicClient)
+ {repo=r;this.academicClient=academicClient;}
  public Registration register(RegistrationRequest r)
    {
      AcademicStudent student=getStudent(r.studentId());
@@ -21,8 +29,11 @@ public class RegistrationService {
    throw new ResponseStatusException(HttpStatus.CONFLICT,"ALREADY_REGISTERED");
   EligibilityResponse e;
   try {
-       e=academic.get().uri("/api/academic/students/{s}/eligibility/{c}",r.studentId(),r.courseId())
-    .retrieve().body(EligibilityResponse.class);
+       e = academicClient.checkEligibility(
+               r.studentId(),
+               r.courseId()
+       );
+      logger.info("Course ID: {}", e.courseId());
   }
   catch(RestClientException ex){
    throw unavailable(ex);
@@ -36,8 +47,7 @@ public class RegistrationService {
  }
  private AcademicStudent getStudent(Long id){
   try{
-   return academic.get().uri("/api/academic/students/{id}",id).
-           retrieve().body(AcademicStudent.class);
+   return academicClient.getStudent(id);
   }
   catch(HttpClientErrorException.NotFound ex)
   {throw new ResponseStatusException(HttpStatus.NOT_FOUND,"STUDENT_NOT_FOUND");
@@ -45,8 +55,8 @@ public class RegistrationService {
   catch(RestClientException ex){throw unavailable(ex);}
  }
  private AcademicCourse getCourse(Long id){
-  try{return academic.get().uri("/api/academic/courses/{id}",id)
-          .retrieve().body(AcademicCourse.class);
+
+  try{return academicClient.getCourse(id);
   }
   catch(HttpClientErrorException.NotFound ex){
    throw new ResponseStatusException(HttpStatus.NOT_FOUND,"COURSE_NOT_FOUND");}
