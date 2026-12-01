@@ -1,0 +1,27 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: academic-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/academic_db
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        default_schema: academic
+        format_sql: true
+    show-sql: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
